@@ -282,7 +282,7 @@
 ```
 
 ### 9.3 인증 흐름
-- **사용자**: 로그인 → 서버가 **JWT Access(단명) + Refresh** 발급 → React가 LocalStorage 저장 → 이후 요청 `Authorization: Bearer`에 Access 첨부 → 서버 검증. Access 만료 시 Refresh로 재발급, Refresh 만료 시 재로그인.
+- **사용자**: 로그인 → 서버가 **JWT Access(단명) + Refresh** 발급 → React가 **Access·Refresh를 LocalStorage 저장**(부록 A #14) → 이후 요청 `Authorization: Bearer`에 Access 첨부 → 서버 검증. Access 만료 시 Refresh로 재발급(재발급 시 **Refresh 회전**), Refresh 만료 시 재로그인. 서버는 `refresh_token` 테이블로 폐기·검증을 관리한다.
 - **관리자**: 로그인 → 서버 세션 생성(30분) → 쿠키 기반 → 모든 관리자 API/화면 진입 시 세션 유효성 검사, 만료 시 로그인으로 리다이렉트.
 
 ### 9.4 컨테이너 / 배포 / CI-CD
@@ -320,6 +320,7 @@
 | **member** (회원) | id(PK), login_id(UQ), password(**BCrypt** hash), name, created_at |
 | **admin** (관리자) | id(PK), login_id(UQ), password(**SHA2**), name |
 | **refresh_token** (리프레시 토큰) | id(PK), member_id(FK), token, expires_at, created_at — 사용자 JWT Refresh 저장/폐기용(부록 A #2) |
+| **reserved_login_id** (사용불가 아이디) | id(PK), login_id(UQ) — 회원가입 금지 아이디 관리데이터, Flyway 시드(부록 A #15) |
 | **category** (카테고리) | id(PK), board_type(notice/free/gallery), name, use_yn |
 | **notice** (공지) | id(PK), category_id(FK), title, content, view_count, is_pinned, admin_id(FK), created_at |
 | **free_post** (자유글) | id(PK), category_id(FK), title, content, view_count, member_id(FK), created_at |
@@ -339,11 +340,11 @@
 
 | 메서드 | 엔드포인트 | 설명 | 권한 |
 |--------|-----------|------|------|
-| POST | `/api/auth/login` | 사용자 로그인(JWT Access+Refresh 발급) | Guest |
-| POST | `/api/auth/refresh` | Refresh 토큰으로 Access 재발급(부록 A #2) | Refresh 보유 |
-| POST | `/api/auth/logout` | Refresh 토큰 폐기 | Member |
-| POST | `/api/auth/signup` | 회원가입 | Guest |
-| GET | `/api/auth/check-id` | 아이디 중복확인 | Guest |
+| POST | `/api/v1/auth/login` | 사용자 로그인(JWT Access+Refresh 발급) | Guest |
+| POST | `/api/v1/auth/refresh` | Refresh 토큰으로 Access 재발급(부록 A #2·#14) | Refresh 보유 |
+| POST | `/api/v1/auth/logout` | Refresh 토큰 폐기 | Member |
+| POST | `/api/v1/auth/signup` | 회원가입 | Guest |
+| GET | `/api/v1/auth/check-id` | 아이디 중복확인 | Guest |
 | GET | `/api/notices` | 공지 목록(검색/정렬/페이징) | All |
 | GET | `/api/notices/{id}` | 공지 상세 | All |
 | GET | `/api/free-posts` | 자유글 목록 | All |
@@ -426,3 +427,7 @@
 | 10 | 관리자 갤러리 이미지 개수 | 사용자와 동일하게 **최대 20개** | FR-ADM-G-02, §8.2 |
 | 11 | 영속성 프레임워크 | **MyBatis**(JPA 미사용). 스키마는 **Flyway** | §9.1, §12 |
 | 12 | 배포/CI-CD | **Docker Compose + GitHub Actions(ghcr.io) + Oracle Cloud Always Free(ARM) VM 상시 가동** | §9.1·9.4, §12 |
+| 13 | 인증 엔드포인트 경로 | 사용자 인증 API를 **`/api/v1/auth/**`로 통일**(기존 `/api/auth/*` 표기 정정). M1 `tokenClient` baseURL(`/api/v1`)과 정합 | §11, M2 설계 |
+| 14 | Refresh 토큰 저장/회전 | 클라이언트는 **LocalStorage**에 Access·Refresh 저장, 서버는 `refresh_token` 테이블로 폐기·검증. 재발급 시 **Refresh 회전**(기존 폐기 후 신규 발급) | §9.3, §10, M2 설계 |
+| 15 | 사용불가 아이디 관리 | Flyway 시드 테이블 **`reserved_login_id`**(관리데이터)로 운영. 회원가입·중복확인에서 금지어로 필터 | §8.1, §10, M2 설계 |
+| 16 | 메인페이지 마일스톤 분리 | **M2는 GNB+인증상태+영역 셸까지**. 4종 게시판 최신글 요약(FR-MAIN-01~04)은 게시판 테이블/API가 생기는 **M3/M4에서 데이터 연결** | §6.2, M2 설계 |

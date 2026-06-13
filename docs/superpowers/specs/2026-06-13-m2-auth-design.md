@@ -3,7 +3,7 @@
 - 작성일: 2026-06-13
 - 대상 마일스톤: **M2 사용자 인증** (PRD §13) — 회원가입(유효성) · 로그인(토큰) · 메인페이지
 - 근거: PRD.md(단일 진실 공급원) §6.2·§6.3·§8.1·§10·§11·부록 A #2·#4·#9, CLAUDE.md, 기획서 p.4~6
-- 상태: **draft** — 일부 결정 확정 필요(§9). M1 머지 전까지 M1 설계에 고정(pin).
+- 상태: **승인됨** — 결정 확정 완료(PRD 부록 A #13~#16). writing-plans 단계로 전환. M1 머지 전까지 M1 설계에 고정(pin).
 - 베이스 브랜치: `feat/m1-foundation` 기반 `feat/m2-auth` (M1이 main 머지되면 rebase)
 
 ---
@@ -28,18 +28,18 @@ M2는 **비회원 → 회원 전환과 인증 세션 유지**를 끝까지 동�
 
 ---
 
-## 1. 결정 (브레인스토밍 결과 — ★는 §9에서 사용자 확정 필요)
+## 1. 결정 (확정 완료 — PRD 부록 A #13~#16에 기록)
 
 | # | 결정 | 비고 |
 |---|------|------|
-| D1 | 인증 엔드포인트는 `/api/v1/auth/**`로 통일 | M1 `tokenClient` baseURL=`/api/v1`, health=`/api/v1/health`와 정합. PRD §11의 `/api/auth/*` 표기를 `/api/v1/auth/*`로 확정 ★ |
+| D1 | 인증 엔드포인트는 `/api/v1/auth/**`로 통일 | M1 `tokenClient` baseURL=`/api/v1`, health=`/api/v1/health`와 정합. PRD §11 정정 완료(부록 A #13) |
 | D2 | JWT 클레임: `sub`=member.id, 부가 `loginId`,`name` | 필터가 이 클레임으로 인증 주체 구성 |
-| D3 | 로그인 응답 바디 = `{ accessToken, refreshToken, member:{id,loginId,name} }` | 프론트가 이름 표시(FR-CM-02)·토큰 저장에 사용 ★(refreshToken 전달 방식은 D4) |
-| D4 | Refresh 저장 = **클라이언트 LocalStorage** + 서버 `refresh_token` 테이블(폐기·검증용) | 기획서가 토큰 기반 SPA를 전제하므로 LocalStorage 채택. httpOnly 쿠키는 대안 ★ |
-| D5 | Refresh 회전(rotation): 재발급 시 기존 Refresh 폐기 후 신규 발급 | 탈취 내성. `refresh_token` 행 교체 |
-| D6 | 사용불가 아이디 = **Flyway 시드 테이블** `reserved_login_id` | 관리데이터(§8.1). 코드 상수 대신 DB로 둬 운영 변경 용이 ★ |
+| D3 | 로그인 응답 바디 = `{ accessToken, refreshToken, member:{id,loginId,name} }` | 프론트가 이름 표시(FR-CM-02)·토큰 저장에 사용 |
+| D4 | Refresh 저장 = **클라이언트 LocalStorage** + 서버 `refresh_token` 테이블(폐기·검증용) | 확정(부록 A #14). 토큰 기반 SPA 전제와 정합 |
+| D5 | Refresh 회전(rotation): 재발급 시 기존 Refresh 폐기 후 신규 발급 | 탈취 내성. `refresh_token` 행 교체(부록 A #14) |
+| D6 | 사용불가 아이디 = **Flyway 시드 테이블** `reserved_login_id` | 관리데이터(§8.1). 확정(부록 A #15) |
 | D7 | Flyway 다음 버전 = **V3** | M1이 V1(init)/V2(seed) 사용. M2는 `V3__auth.sql`(refresh_token + reserved_login_id) |
-| D8 | 메인페이지 M2 범위 = GNB + 인증 상태 + 4영역 **셸/플레이스홀더** | 게시판 요약 데이터는 M3/M4에서 채움(§7) |
+| D8 | 메인페이지 M2 범위 = GNB + 인증 상태 + 4영역 **셸/플레이스홀더** | 게시판 요약 데이터는 M3/M4에서 채움(부록 A #16, §7) |
 | D9 | 로그인 유도 패턴(redirect-after-login)을 M2 공통 인프라로 구축 | FR-FREE-02·FR-QNA-03·FR-MAIN-05가 공유. `?redirect=` 또는 location state |
 
 ---
@@ -169,12 +169,14 @@ FR-MAIN-01~04(공지 5·자유 5·갤러리 3·문의 5 최신글 요약)는 **�
 
 ---
 
-## 9. 열린 결정 (사용자 확정 필요)
+## 9. 결정 확정 결과 (모두 해소됨)
 
-1. **D1** 인증 경로 `/api/v1/auth/*`로 확정? (PRD §11 표기 `/api/auth/*` 수정 동반)
-2. **D4** Refresh 저장: LocalStorage(채택안) vs httpOnly 쿠키 — 보안/구현 트레이드오프.
-3. **D6** 사용불가 아이디: Flyway 시드 테이블(채택안) vs 설정 상수. 초기 시드 목록 확정 필요.
-4. **D8** 메인페이지 M2 범위를 "셸까지"로 합의(게시판 요약은 M3/M4)?
-5. 로그인 응답에 Refresh를 바디로 줄지(D3/D4와 연동), 회전 시 Refresh도 재발급할지(D5).
+| 항목 | 확정 | 기록 |
+|------|------|------|
+| 인증 경로 | `/api/v1/auth/**`로 통일, PRD §11 정정 | 부록 A #13 |
+| Refresh 저장 | **LocalStorage** + 서버 `refresh_token` 테이블, 재발급 시 회전 | 부록 A #14 |
+| 사용불가 아이디 | Flyway 시드 테이블 `reserved_login_id` | 부록 A #15 |
+| 메인페이지 범위 | M2는 셸까지, 요약 데이터는 M3/M4 | 부록 A #16 |
+| 로그인 응답·회전 | 응답 바디에 Access·Refresh·member 포함(D3), 재발급 시 Refresh도 회전(D5) | — |
 
-> 확정되면 PRD 부록 A에 결정으로 기록하고, 본 스펙 §1 표의 ★를 해제한 뒤 writing-plans(구현 계획) 단계로 넘어간다.
+> 초기 `reserved_login_id` 시드 목록은 운영 정책값(예: admin, administrator, root, system, master, manager)을 구현 계획 V3 시드에 둔다.
